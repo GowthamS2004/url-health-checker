@@ -1,0 +1,17 @@
+# Compiled Go binaries
+url-health-checker
+server
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# IntelliJ IDEA / GoLand local config
+.idea/
+*.iml
+
+# OS junk
+.DS_Store
