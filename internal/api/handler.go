@@ -11,11 +11,16 @@ import (
 	"github.com/gowtham-sekar/url-health-checker/internal/store"
 )
 
+type ResultStore interface {
+	SaveResults(ctx context.Context, url string, status int, errMsg string) error
+	ListResults(ctx context.Context, limit int) ([]store.Record, error)
+}
+
 type CheckRequest struct {
 	URLs []string `json:"urls"`
 }
 
-func CheckHandler(client *http.Client, s *store.Store) http.HandlerFunc {
+func CheckHandler(client *http.Client, s ResultStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 1<<20) // 1 MB limit
 
@@ -47,7 +52,7 @@ func CheckHandler(client *http.Client, s *store.Store) http.HandlerFunc {
 	}
 }
 
-func HistoryHandler(s *store.Store) http.HandlerFunc {
+func HistoryHandler(s ResultStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 		defer cancel()
