@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -21,6 +22,18 @@ type Record struct {
 
 func New(ctx context.Context, connString string) (*Store, error){
 	pool, err := pgxpool.New(ctx, connString)
+	const createTableQuery = `
+	CREATE TABLE IF NOT EXISTS check_results (
+		id SERIAL PRIMARY KEY,
+		url TEXT NOT NULL,
+		status INT NOT NULL,
+		error TEXT NOT NULL DEFAULT '',
+		checked_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+	);`
+
+	if _, err := pool.Exec(ctx, createTableQuery); err != nil {
+		return nil, fmt.Errorf("failed to create check_results table: %w", err)
+	}
 	if err != nil{
 		return nil, err
 	}
