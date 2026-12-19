@@ -8,13 +8,14 @@ import (
 	"time"
 
 	"github.com/gowtham-sekar/url-health-checker/internal/checker"
+	"github.com/gowtham-sekar/url-health-checker/internal/store"
 )
 
 type CheckRequest struct {
 	URLs []string `json:"urls"`
 }
 
-func CheckHandler(client *http.Client) http.HandlerFunc {
+func CheckHandler(client *http.Client, s *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 1<<20) // 1 MB limit
 
@@ -33,9 +34,34 @@ func CheckHandler(client *http.Client) http.HandlerFunc {
 
 		results := checker.RunChecks(ctx, client, req.URLs, 3)
 
+		for _, res := range results{
+			if err := s.SaveResults(ctx, res.URL, res.Status, res.Error); err != nil{
+				log.Printf("failed to save results for %v: %v", res.URL, res.Error)
+			}
+		}
+
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(w).Encode(results); err != nil {
 			log.Printf("failed to encode response: %v", err)
+		}
+	}
+}
+
+func HistoryHandler(s *store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		defer cancel()
+
+		records, err := s.ListResults(ctx, 20)
+		if err != nil {
+			log.Printf("failed to list results: %v", err)
+			http.Error(w, "failed to load history", http.StatusInternalServerError)
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(records); err != nil {
+			log.Printf("failed to encode history: %v", err)
 		}
 	}
 }
